@@ -161,6 +161,19 @@ local function get_time_window(timestamp)
     return math.floor(timestamp / config.time_window)
 end
 
+-- Helper: prune entries older than time window from a map of key->timestamp
+local function prune_timestamped_map(map, now, window)
+    local count = 0
+    for key, ts in pairs(map) do
+        if (now - ts) > window then
+            map[key] = nil
+        else
+            count = count + 1
+        end
+    end
+    return count
+end
+
 -- Helper function to check if IP is in our tracking
 local function init_ip_tracking(ip)
     if not scan_data.tcp_syn[ip] then
@@ -170,7 +183,14 @@ local function init_ip_tracking(ip)
         scan_data.tcp_connections[ip] = {}
     end
     if not scan_data.port_scans[ip] then
-        scan_data.port_scans[ip] = {ports = {}, count = 0, first_seen = 0, destinations = {}, destination_count = 0}  -- Track destinations for ACK scans
+        scan_data.port_scans[ip] = {
+            types = {
+                FIN = {ports = {}, count = 0},
+                XMAS = {ports = {}, count = 0},
+                NULL = {ports = {}, count = 0},
+                ACK = {ports = {}, count = 0, destinations = {}, destination_count = 0}
+            }
+        }
     end
     if not scan_data.arp_scans[ip] then
         scan_data.arp_scans[ip] = {targets = {}, count = 0}
@@ -186,23 +206,63 @@ local function init_ip_tracking(ip)
             window_sizes = {},      -- Track TCP window sizes seen
             packet_count = 0,       -- Total packets seen from this source
             window_variety_count = 0,
-            nmap_likelihood = 0     -- Score 0-100 for NMAP likelihood
+            nmap_likelihood = 0,    -- Score 0-100 for NMAP likelihood
+            packet_times = {}       -- Track packet timestamps for time-windowed scoring
         }
     end
 end
 
 local check_nmap_indicators
 
-local function track_nmap_indicators(src_ip, tcp_window)
+local function prune_nmap_indicators(src_ip, now)
     local indicators = scan_data.nmap_indicators[src_ip]
     if not indicators then
         return
     end
 
+    local window = config.time_window
+
+    -- Prune packet timestamps
+    local new_times = {}
+    for i = 1, #indicators.packet_times do
+        local ts = indicators.packet_times[i]
+        if (now - ts) <= window then
+            new_times[#new_times + 1] = ts
+        end
+    end
+    indicators.packet_times = new_times
+    indicators.packet_count = #new_times
+
+    -- Prune window size timestamps
+    local variety = 0
+    for size, ts in pairs(indicators.window_sizes) do
+        if (now - ts) > window then
+            indicators.window_sizes[size] = nil
+        else
+            variety = variety + 1
+        end
+    end
+    indicators.window_variety_count = variety
+end
+
+local function track_nmap_indicators(src_ip, tcp_window, timestamp)
+    local indicators = scan_data.nmap_indicators[src_ip]
+    if not indicators then
+        return
+    end
+
+    prune_nmap_indicators(src_ip, timestamp)
+
+    indicators.packet_times[#indicators.packet_times + 1] = timestamp
     indicators.packet_count = indicators.packet_count + 1
-    if tcp_window and not indicators.window_sizes[tcp_window] then
-        indicators.window_sizes[tcp_window] = true
-        indicators.window_variety_count = indicators.window_variety_count + 1
+    if tcp_window then
+        if not indicators.window_sizes[tcp_window] then
+            indicators.window_sizes[tcp_window] = timestamp
+            indicators.window_variety_count = indicators.window_variety_count + 1
+        else
+            -- Refresh timestamp for window size within the time window
+            indicators.window_sizes[tcp_window] = timestamp
+        end
     end
     check_nmap_indicators(src_ip, tcp_window)
 end
@@ -266,6 +326,69 @@ local function get_display_scan_type(base_type, src_ip)
     return base_type
 end
 
+-- Prune per-IP tracking state based on time window
+local function prune_ip_state(src_ip, now)
+    local window = config.time_window
+
+    if scan_data.tcp_syn[src_ip] then
+        scan_data.tcp_syn[src_ip].count = prune_timestamped_map(scan_data.tcp_syn[src_ip].targets, now, window)
+    end
+
+    if scan_data.port_scans[src_ip] and scan_data.port_scans[src_ip].types then
+        for _, bucket in pairs(scan_data.port_scans[src_ip].types) do
+            if bucket.ports then
+                bucket.count = prune_timestamped_map(bucket.ports, now, window)
+            end
+            if bucket.destinations then
+                bucket.destination_count = prune_timestamped_map(bucket.destinations, now, window)
+            end
+        end
+    end
+
+    if scan_data.udp_activity[src_ip] then
+        scan_data.udp_activity[src_ip].count = prune_timestamped_map(scan_data.udp_activity[src_ip].ports, now, window)
+    end
+
+    if scan_data.arp_scans[src_ip] then
+        scan_data.arp_scans[src_ip].count = prune_timestamped_map(scan_data.arp_scans[src_ip].targets, now, window)
+    end
+
+    if scan_data.tcp_connections[src_ip] then
+        for key, conn in pairs(scan_data.tcp_connections[src_ip]) do
+            if (now - conn.last_seen) > window then
+                scan_data.tcp_connections[src_ip][key] = nil
+            end
+        end
+    end
+
+    prune_nmap_indicators(src_ip, now)
+end
+
+-- Track basic TCP connection state to reduce ACK scan false positives
+local function update_tcp_connection_state(src_ip, dst_ip, dst_port, tcp_flags_val, timestamp)
+    local conn_key = dst_ip .. ":" .. dst_port
+    local conns = scan_data.tcp_connections[src_ip]
+    if not conns then
+        return
+    end
+
+    local syn_set = (bit.band(tcp_flags_val, 0x02) ~= 0)
+    local ack_set = (bit.band(tcp_flags_val, 0x10) ~= 0)
+
+    if syn_set and not ack_set then
+        conns[conn_key] = {syn_ts = timestamp, established = false, last_seen = timestamp}
+        return
+    end
+
+    if ack_set and not syn_set then
+        local conn = conns[conn_key]
+        if conn and (timestamp - conn.syn_ts) <= config.time_window then
+            conn.established = true
+            conn.last_seen = timestamp
+        end
+    end
+end
+
 -- Detect TCP SYN scan
 local function detect_syn_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, tcp_window, timestamp)
     -- SYN flag set, ACK flag not set
@@ -273,11 +396,11 @@ local function detect_syn_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, t
         init_ip_tracking(src_ip)
 
         -- Track NMAP indicators
-        track_nmap_indicators(src_ip, tcp_window)
+        track_nmap_indicators(src_ip, tcp_window, timestamp)
 
         local key = dst_ip .. ":" .. dst_port
         if not scan_data.tcp_syn[src_ip].targets[key] then
-            scan_data.tcp_syn[src_ip].targets[key] = true
+            scan_data.tcp_syn[src_ip].targets[key] = timestamp
             scan_data.tcp_syn[src_ip].count = scan_data.tcp_syn[src_ip].count + 1
         end
         local unique_dests = scan_data.tcp_syn[src_ip].count
@@ -296,16 +419,17 @@ local function detect_fin_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, t
         init_ip_tracking(src_ip)
 
         -- Track NMAP indicators
-        track_nmap_indicators(src_ip, tcp_window)
+        track_nmap_indicators(src_ip, tcp_window, timestamp)
 
         local key = dst_ip .. ":" .. dst_port
-        if not scan_data.port_scans[src_ip].ports[key] then
-            scan_data.port_scans[src_ip].ports[key] = "FIN"
-            scan_data.port_scans[src_ip].count = scan_data.port_scans[src_ip].count + 1
+        local bucket = scan_data.port_scans[src_ip].types.FIN
+        if not bucket.ports[key] then
+            bucket.ports[key] = timestamp
+            bucket.count = bucket.count + 1
         end
 
-        if scan_data.port_scans[src_ip].count >= config.port_scan_threshold then
-            return true, "FIN Scan", "HIGH", string.format("Detected FIN packets to %d different ports", scan_data.port_scans[src_ip].count)
+        if bucket.count >= config.port_scan_threshold then
+            return true, "FIN Scan", "HIGH", string.format("Detected FIN packets to %d different ports", bucket.count)
         end
     end
     return false, nil, nil, nil
@@ -319,16 +443,17 @@ local function detect_xmas_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, 
         init_ip_tracking(src_ip)
 
         -- Track NMAP indicators
-        track_nmap_indicators(src_ip, tcp_window)
+        track_nmap_indicators(src_ip, tcp_window, timestamp)
 
         local key = dst_ip .. ":" .. dst_port
-        if not scan_data.port_scans[src_ip].ports[key] then
-            scan_data.port_scans[src_ip].ports[key] = "XMAS"
-            scan_data.port_scans[src_ip].count = scan_data.port_scans[src_ip].count + 1
+        local bucket = scan_data.port_scans[src_ip].types.XMAS
+        if not bucket.ports[key] then
+            bucket.ports[key] = timestamp
+            bucket.count = bucket.count + 1
         end
 
-        if scan_data.port_scans[src_ip].count >= config.port_scan_threshold then
-            return true, "XMAS Scan", "HIGH", string.format("Detected XMAS packets to %d different ports", scan_data.port_scans[src_ip].count)
+        if bucket.count >= config.port_scan_threshold then
+            return true, "XMAS Scan", "HIGH", string.format("Detected XMAS packets to %d different ports", bucket.count)
         end
     end
     return false, nil, nil, nil
@@ -341,16 +466,17 @@ local function detect_null_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, 
         init_ip_tracking(src_ip)
 
         -- Track NMAP indicators
-        track_nmap_indicators(src_ip, tcp_window)
+        track_nmap_indicators(src_ip, tcp_window, timestamp)
 
         local key = dst_ip .. ":" .. dst_port
-        if not scan_data.port_scans[src_ip].ports[key] then
-            scan_data.port_scans[src_ip].ports[key] = "NULL"
-            scan_data.port_scans[src_ip].count = scan_data.port_scans[src_ip].count + 1
+        local bucket = scan_data.port_scans[src_ip].types.NULL
+        if not bucket.ports[key] then
+            bucket.ports[key] = timestamp
+            bucket.count = bucket.count + 1
         end
 
-        if scan_data.port_scans[src_ip].count >= config.port_scan_threshold then
-            return true, "NULL Scan", "HIGH", string.format("Detected NULL packets to %d different ports", scan_data.port_scans[src_ip].count)
+        if bucket.count >= config.port_scan_threshold then
+            return true, "NULL Scan", "HIGH", string.format("Detected NULL packets to %d different ports", bucket.count)
         end
     end
     return false, nil, nil, nil
@@ -363,34 +489,36 @@ local function detect_ack_scan(pinfo, tcp_flags_val, src_ip, dst_ip, dst_port, t
         init_ip_tracking(src_ip)
 
         -- Track NMAP indicators
-        track_nmap_indicators(src_ip, tcp_window)
+        track_nmap_indicators(src_ip, tcp_window, timestamp)
 
         local conn_key = dst_ip .. ":" .. dst_port
         -- Check if this is part of an established connection
-        if not scan_data.tcp_connections[src_ip][conn_key] then
+        local conn = scan_data.tcp_connections[src_ip][conn_key]
+        if not conn or not conn.established then
             local key = dst_ip .. ":" .. dst_port
+            local bucket = scan_data.port_scans[src_ip].types.ACK
             
             -- Track unique ports
-            if not scan_data.port_scans[src_ip].ports[key] then
-                scan_data.port_scans[src_ip].ports[key] = "ACK"
-                scan_data.port_scans[src_ip].count = scan_data.port_scans[src_ip].count + 1
+            if not bucket.ports[key] then
+                bucket.ports[key] = timestamp
+                bucket.count = bucket.count + 1
             end
             
             -- Track unique destinations for ACK scans (to reduce false positives)
-            if not scan_data.port_scans[src_ip].destinations[dst_ip] then
-                scan_data.port_scans[src_ip].destinations[dst_ip] = true
-                scan_data.port_scans[src_ip].destination_count = scan_data.port_scans[src_ip].destination_count + 1
+            if not bucket.destinations[dst_ip] then
+                bucket.destinations[dst_ip] = timestamp
+                bucket.destination_count = bucket.destination_count + 1
             end
-            local unique_destinations = scan_data.port_scans[src_ip].destination_count
+            local unique_destinations = bucket.destination_count
             
             -- Only trigger if:
             -- 1. Threshold of ACK packets reached (higher threshold to reduce false positives)
             -- 2. ACKs are sent to multiple destinations (reduces false positives from single-host retransmissions)
-            if scan_data.port_scans[src_ip].count >= config.ack_scan_threshold and
+            if bucket.count >= config.ack_scan_threshold and
                unique_destinations >= config.ack_min_destinations then
                 return true, "ACK Scan", "MEDIUM", 
                        string.format("Detected unsolicited ACK packets to %d different ports across %d destinations", 
-                                   scan_data.port_scans[src_ip].count, unique_destinations)
+                                   bucket.count, unique_destinations)
             end
         end
     end
@@ -403,7 +531,7 @@ local function detect_arp_scan(pinfo, src_ip, arp_opcode, arp_target)
         init_ip_tracking(src_ip)
 
         if arp_target and not scan_data.arp_scans[src_ip].targets[arp_target] then
-            scan_data.arp_scans[src_ip].targets[arp_target] = true
+            scan_data.arp_scans[src_ip].targets[arp_target] = pinfo.abs_ts
             scan_data.arp_scans[src_ip].count = scan_data.arp_scans[src_ip].count + 1
         end
 
@@ -420,7 +548,7 @@ local function detect_udp_scan(pinfo, src_ip, dst_ip, dst_port)
 
     local key = dst_ip .. ":" .. dst_port
     if not scan_data.udp_activity[src_ip].ports[key] then
-        scan_data.udp_activity[src_ip].ports[key] = true
+        scan_data.udp_activity[src_ip].ports[key] = pinfo.abs_ts
         scan_data.udp_activity[src_ip].count = scan_data.udp_activity[src_ip].count + 1
     end
 
@@ -511,6 +639,9 @@ function scan_detector.dissector(buffer, pinfo, tree)
         return
     end
 
+    init_ip_tracking(src_ip)
+    prune_ip_state(src_ip, timestamp)
+
     -- Build DNS cache by comparing pinfo (which may have hostnames) with actual IPs
     local src_display = tostring(pinfo.src)
     local dst_display = tostring(pinfo.dst)
@@ -542,6 +673,9 @@ function scan_detector.dissector(buffer, pinfo, tree)
 
         if dst_port then
             dst_port = dst_port.value
+
+            -- Track connection state for ACK-scan false positive reduction
+            update_tcp_connection_state(src_ip, dst_ip, dst_port, tcp_flags_val, timestamp)
 
             -- Check various TCP scan types
             local det, typ, conf, det_details
