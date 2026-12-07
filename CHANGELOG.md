@@ -2,6 +2,23 @@
 
 All notable changes to ASK (Analyst's Shark Knife) will be documented in this file.
 
+## [Unreleased]
+
+### Scan Detector 0.1.2
+
+#### Changed
+- **Time-windowed tracking** - Scan state now stores timestamps and drops entries older than
+  `config.time_window` (SYN targets, FIN/XMAS/NULL/ACK ports, UDP ports, ARP targets, TCP
+  connections, NMAP indicators), so counts reflect recent activity instead of the whole capture.
+- **Per-type scan buckets** - FIN, XMAS, NULL and ACK scans keep separate port counts; one scan
+  type no longer inflates another's count.
+- **Version** - Updated Scan Detector plugin version to 0.1.2 (header, `version`, load message,
+  testing instructions)
+
+#### Fixed
+- **ACK scan false positives** - SYN -> ACK connection state is tracked; ACKs on established
+  connections are no longer counted as an ACK scan.
+
 ## [0.2.8] - 2026-12-07
 
 ### Wireshark 5.0 (Lua 5.5) compatibility

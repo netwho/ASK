@@ -1,4 +1,4 @@
-# Testing Instructions for Scan Detector v0.1.1
+# Testing Instructions for Scan Detector v0.1.2
 
 ## The Problem
 The plugin was creating duplicate scan entries:
@@ -37,7 +37,7 @@ wireshark your_capture.pcap
 Check the Wireshark console output for:
 ```
 ========================================
-Scan Detector Plugin v0.1.1 Loaded
+Scan Detector Plugin v0.1.2 Loaded
 ========================================
 ```
 
@@ -128,7 +128,7 @@ lua -l scan_detector.lua
 ```
 
 ## Verification Checklist
-- [ ] Plugin shows v0.1.1 on load
+- [ ] Plugin shows v0.1.2 on load
 - [ ] Used "Reset Data" to clear old scan reports
 - [ ] Reloaded the capture file or forced re-dissection
 - [ ] Generated new report

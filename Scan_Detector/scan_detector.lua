@@ -1,10 +1,10 @@
 -- Wireshark Scan Detection Plugin
 -- Detects Nmap scans, vulnerability scanners (OpenVAS, Nessus, etc.)
--- Version: 0.1.1
+-- Version: 0.1.2
 
 -- Register plugin info with Wireshark
 set_plugin_info({
-    version = "0.1.1",
+    version = "0.1.2",
     author = "Walter Hofstetter",
     description = "Detects network scans including Nmap, OpenVAS, Nessus and other vulnerability scanners",
     repository = "https://github.com/netwho/ScanDetector"
@@ -948,7 +948,7 @@ register_menu("Scan Detector/Show DNS Cache", show_dns_cache, MENU_TOOLS_UNSORTE
 --        scandetector.type == "SYN Scan"
 
 print("========================================")
-print("Scan Detector Plugin v0.1.1 Loaded")
+print("Scan Detector Plugin v0.1.2 Loaded")
 print("========================================")
 print("Available menu options:")
 print("  - Tools > Scan Detector > Generate Report")
