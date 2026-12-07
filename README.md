@@ -2,7 +2,7 @@
 
 # ASK (Analyst's Shark Knife)
 
-[![Version](https://img.shields.io/badge/version-0.2.8-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.9-blue.svg)](CHANGELOG.md)
 [![Status](https://img.shields.io/badge/status-initial%20public%20release-green.svg)](CHANGELOG.md)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](LICENSE)
 [![Wireshark](https://img.shields.io/badge/Wireshark-4.2%2B-1679A7.svg)](https://www.wireshark.org/)
@@ -13,7 +13,7 @@
 
 A comprehensive Wireshark Lua plugin suite for security analytics and IOC (Indicators of Compromise) research. Provides real-time threat intelligence lookups directly from Wireshark's packet context menu.
 
-> **✨ Version 0.2.8**: Works with Wireshark 5.0 (Lua 5.5): fixes the load error "attempt to assign to const variable 'line'". Still runs on Wireshark 4.x.
+> **✨ Version 0.2.9**: Scan Detector 0.1.2 counts only recent activity (time window), keeps separate counts per scan type and no longer reports ACKs on established connections as an ACK scan. Works with Wireshark 5.0 (Lua 5.5) and 4.x.
 
 > **⚠️ Important**: Some features require external tools (nmap, dig, traceroute) and API keys. Please review the [Feature Matrix](#-feature-matrix) and check your platform's [installer documentation](installers/) before installation to ensure all dependencies are available.
 

@@ -2,7 +2,7 @@
 
 All notable changes to ASK (Analyst's Shark Knife) will be documented in this file.
 
-## [Unreleased]
+## [0.2.9] - 2026-12-07
 
 ### Scan Detector 0.1.2
 
@@ -18,6 +18,11 @@ All notable changes to ASK (Analyst's Shark Knife) will be documented in this fi
 #### Fixed
 - **ACK scan false positives** - SYN -> ACK connection state is tracked; ACKs on established
   connections are no longer counted as an ACK scan.
+
+### ASK
+- **Version** - Updated ASK plugin version to 0.2.9 in main and installer Lua files, User-Agent
+  strings (`ASK-Wireshark-Plugin/0.2.9`), installer banners (macOS, Linux, Windows) and README.
+  No functional changes to `ask.lua`.
 
 ## [0.2.8] - 2026-12-07
 

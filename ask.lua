@@ -12,7 +12,7 @@
     - TLS/SSL Certificate Analysis (Direct certificate inspection + Certificate Transparency)
     - Email Analysis (SMTP/IMF)
     
-    Version: 0.2.8
+    Version: 0.2.9
     Author: Walter Hofstetter
     License: GPL-2.0
 --]]
@@ -22,7 +22,7 @@
 -------------------------------------------------
 
 set_plugin_info({
-    version = "0.2.8",
+    version = "0.2.9",
     author = "Walter Hofstetter",
     description = "Analyst's Shark Knife (ASK) - Comprehensive suite for security analytics and IOC research. Provides DNS registration info (RDAP), IP reputation (AbuseIPDB, VirusTotal), URL categorization (urlscan.io, VirusTotal, AlienVault OTX, URLhaus), IP intelligence (Shodan, IPinfo, GreyNoise, AlienVault OTX, ThreatFox), TLS certificate analysis, certificate transparency analysis, DNS analytics, and email analysis.",
     repository = "https://github.com/netwho/ask"
@@ -4125,7 +4125,7 @@ local function lookup_shodan_ip(ip)
     
     local response, err = http_get(url, {
         ["Accept"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }, { allow_error_json = true })
     if err then
         return nil, "Shodan API Error: " .. err
@@ -4717,7 +4717,7 @@ local function lookup_greynoise_ip(ip)
     -- GreyNoise Community API doesn't require authentication
     local headers = {
         ["Accept"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     local response, err = http_get(url, headers)
@@ -5001,7 +5001,7 @@ local function lookup_otx_ip(ip)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     local response, err = http_get(url, headers)
@@ -5057,7 +5057,7 @@ local function lookup_otx_domain(domain)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     local response, err = http_get(url, headers)
@@ -5115,7 +5115,7 @@ local function lookup_otx_url(url)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     local response, err = http_get(api_url, headers)
@@ -5528,7 +5528,7 @@ local function lookup_urlhaus_url(url)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/x-www-form-urlencoded",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     -- URLhaus requires POST with url parameter
@@ -5592,7 +5592,7 @@ local function lookup_urlhaus_host(host)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/x-www-form-urlencoded",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     -- URLhaus requires POST with host parameter
@@ -5656,7 +5656,7 @@ local function lookup_threatfox_ioc(ioc)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.9"
     }
     
     -- ThreatFox requires JSON POST body
@@ -9720,7 +9720,7 @@ safe_register_menu("IMF/ASK/Email Analysis", email_analysis_callback, "imf.from"
 safe_register_menu("SMTP/ASK/Email Analysis", email_analysis_callback, "smtp.req.parameter")
     
     -- Log successful loading and menu registrations
-    log_message("Analyst's Shark Knife (ASK) plugin v0.2.8 loaded successfully")
+    log_message("Analyst's Shark Knife (ASK) plugin v0.2.9 loaded successfully")
     log_message("Features enabled: RDAP, ARIN RDAP, AbuseIPDB, urlscan.io, VirusTotal, Shodan, IPinfo, GreyNoise, AlienVault OTX, Abuse.ch (URLhaus/ThreatFox), TLS Certificate Analysis, Certificate Validity Check, Certificate Transparency, Email Analysis, DNS Analytics, Ping, Traceroute, Nmap Scans (SYN, Service, Vulners)")
     
     -- Debug: Log menu registration counts

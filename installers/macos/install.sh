@@ -1,13 +1,13 @@
 #!/bin/bash
 
 # ASK (Analyst's Shark Knife) Installation Script for macOS
-# Version: 0.2.8
+# Version: 0.2.9
 
 set -e
 
 echo "=========================================="
 echo "ASK (Analyst's Shark Knife) Installer"
-echo "Version 0.2.8 - macOS"
+echo "Version 0.2.9 - macOS"
 echo "=========================================="
 echo ""
 
