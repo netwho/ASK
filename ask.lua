@@ -12,7 +12,7 @@
     - TLS/SSL Certificate Analysis (Direct certificate inspection + Certificate Transparency)
     - Email Analysis (SMTP/IMF)
     
-    Version: 0.2.7
+    Version: 0.2.8
     Author: Walter Hofstetter
     License: GPL-2.0
 --]]
@@ -22,7 +22,7 @@
 -------------------------------------------------
 
 set_plugin_info({
-    version = "0.2.7",
+    version = "0.2.8",
     author = "Walter Hofstetter",
     description = "Analyst's Shark Knife (ASK) - Comprehensive suite for security analytics and IOC research. Provides DNS registration info (RDAP), IP reputation (AbuseIPDB, VirusTotal), URL categorization (urlscan.io, VirusTotal, AlienVault OTX, URLhaus), IP intelligence (Shodan, IPinfo, GreyNoise, AlienVault OTX, ThreatFox), TLS certificate analysis, certificate transparency analysis, DNS analytics, and email analysis.",
     repository = "https://github.com/netwho/ask"
@@ -149,8 +149,8 @@ end
 local CONFIG = {
     -- AbuseIPDB API Configuration
     -- Free tier: 1,000 requests/day
-    -- API key priority: 1. Environment variable, 2. ~/.ask/ABUSEIPDB_API_KEY.txt, 3. Hardcoded fallback
-    ABUSEIPDB_API_KEY = get_api_key("ABUSEIPDB", "ABUSEIPDB_API_KEY", "bc591215b84ecb07aa9d95ae0865ac1d12b5ecd4570ee5d96cc6ef54584bedccb0f99bfcf3410668"),
+    -- API key priority: 1. Environment variable, 2. ~/.ask/ABUSEIPDB_API_KEY.txt
+    ABUSEIPDB_API_KEY = get_api_key("ABUSEIPDB", "ABUSEIPDB_API_KEY", ""),
     ABUSEIPDB_ENABLED = true,
     
     -- urlscan.io API Configuration
@@ -4125,7 +4125,7 @@ local function lookup_shodan_ip(ip)
     
     local response, err = http_get(url, {
         ["Accept"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }, { allow_error_json = true })
     if err then
         return nil, "Shodan API Error: " .. err
@@ -4717,7 +4717,7 @@ local function lookup_greynoise_ip(ip)
     -- GreyNoise Community API doesn't require authentication
     local headers = {
         ["Accept"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     local response, err = http_get(url, headers)
@@ -5001,7 +5001,7 @@ local function lookup_otx_ip(ip)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     local response, err = http_get(url, headers)
@@ -5057,7 +5057,7 @@ local function lookup_otx_domain(domain)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     local response, err = http_get(url, headers)
@@ -5115,7 +5115,7 @@ local function lookup_otx_url(url)
     local headers = {
         ["Accept"] = "application/json",
         ["X-OTX-API-KEY"] = CONFIG.OTX_API_KEY,
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     local response, err = http_get(api_url, headers)
@@ -5528,7 +5528,7 @@ local function lookup_urlhaus_url(url)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/x-www-form-urlencoded",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     -- URLhaus requires POST with url parameter
@@ -5592,7 +5592,7 @@ local function lookup_urlhaus_host(host)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/x-www-form-urlencoded",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     -- URLhaus requires POST with host parameter
@@ -5656,7 +5656,7 @@ local function lookup_threatfox_ioc(ioc)
         ["Accept"] = "application/json",
         ["Auth-Key"] = CONFIG.ABUSECH_API_KEY,
         ["Content-Type"] = "application/json",
-        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.7"
+        ["User-Agent"] = "ASK-Wireshark-Plugin/0.2.8"
     }
     
     -- ThreatFox requires JSON POST body
@@ -7350,7 +7350,8 @@ local function parse_nslookup_ptr(output)
     -- nslookup -type=PTR returns lines like:
     -- Name: example.com
     -- or just the domain name on some systems
-    for line in string.gmatch(output, "([^\r\n]+)") do
+    for line_raw in string.gmatch(output, "([^\r\n]+)") do
+        local line = line_raw  -- loop variables are read-only in Lua 5.5
         line = string.gsub(line, "^%s+", "")
         line = string.gsub(line, "%s+$", "")
         -- Extract domain from "Name: domain.com" format
@@ -7382,7 +7383,8 @@ local function parse_nslookup_forward(output, record_type)
     -- For NS: "nameserver = ns.example.com"
     -- For TXT: "text = "value""
     
-    for line in string.gmatch(output, "([^\r\n]+)") do
+    for line_raw in string.gmatch(output, "([^\r\n]+)") do
+        local line = line_raw  -- loop variables are read-only in Lua 5.5
         line = string.gsub(line, "^%s+", "")
         line = string.gsub(line, "%s+$", "")
         
@@ -7535,7 +7537,8 @@ local function reverse_dns_lookup(ip)
         domains = parse_nslookup_ptr(output)
     else
         -- Parse dig output - dig returns domain name(s), one per line
-        for line in string.gmatch(output, "([^\r\n]+)") do
+        for line_raw in string.gmatch(output, "([^\r\n]+)") do
+            local line = line_raw  -- loop variables are read-only in Lua 5.5
             line = string.gsub(line, "^%s+", "")  -- Trim leading whitespace
             line = string.gsub(line, "%s+$", "")  -- Trim trailing whitespace
             -- Remove trailing dot if present
@@ -7649,7 +7652,8 @@ local function dns_lookup(domain, record_type)
             records = parse_nslookup_forward(output, record_type)
         else
             -- Parse dig output
-            for line in string.gmatch(output, "([^\r\n]+)") do
+            for line_raw in string.gmatch(output, "([^\r\n]+)") do
+                local line = line_raw  -- loop variables are read-only in Lua 5.5
                 line = string.gsub(line, "^%s+", "")
                 line = string.gsub(line, "%s+$", "")
                 line = string.gsub(line, "%.$", "")  -- Remove trailing dot
@@ -7937,7 +7941,8 @@ local function format_dns_analytics_result(data, ip)
             -- SOA format: "ns.example.com. admin.example.com. serial refresh retry expire minimum"
             -- Try to parse and format nicely
             local parts = {}
-            for part in string.gmatch(soa_record, "([^%s]+)") do
+            for part_raw in string.gmatch(soa_record, "([^%s]+)") do
+                local part = part_raw  -- loop variables are read-only in Lua 5.5
                 -- Remove trailing dots
                 part = string.gsub(part, "%.$", "")
                 table.insert(parts, part)
@@ -9715,7 +9720,7 @@ safe_register_menu("IMF/ASK/Email Analysis", email_analysis_callback, "imf.from"
 safe_register_menu("SMTP/ASK/Email Analysis", email_analysis_callback, "smtp.req.parameter")
     
     -- Log successful loading and menu registrations
-    log_message("Analyst's Shark Knife (ASK) plugin v0.2.7 loaded successfully")
+    log_message("Analyst's Shark Knife (ASK) plugin v0.2.8 loaded successfully")
     log_message("Features enabled: RDAP, ARIN RDAP, AbuseIPDB, urlscan.io, VirusTotal, Shodan, IPinfo, GreyNoise, AlienVault OTX, Abuse.ch (URLhaus/ThreatFox), TLS Certificate Analysis, Certificate Validity Check, Certificate Transparency, Email Analysis, DNS Analytics, Ping, Traceroute, Nmap Scans (SYN, Service, Vulners)")
     
     -- Debug: Log menu registration counts

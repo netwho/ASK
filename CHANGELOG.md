@@ -2,6 +2,25 @@
 
 All notable changes to ASK (Analyst's Shark Knife) will be documented in this file.
 
+## [0.2.8] - 2026-12-07
+
+### Wireshark 5.0 (Lua 5.5) compatibility
+
+#### Fixed
+- **Wireshark 5.0 / Lua 5.5** - `ask.lua` failed to load with "attempt to assign to const variable 'line'":
+  Lua 5.5 makes `for` loop variables read-only, and five loops trimmed their own loop variable
+  (`line` in the nslookup/dig output parsers, `part` in the SOA parser). Each loop now copies the
+  value into a local first; behaviour is unchanged and the code still runs on Lua 5.4 (Wireshark 4.x).
+
+#### Changed
+- **AbuseIPDB key** - Removed the built-in default AbuseIPDB API key. Set your own key in
+  `~/.ask/ABUSEIPDB_API_KEY.txt` or the `ABUSEIPDB_API_KEY` environment variable (free key:
+  https://www.abuseipdb.com/api); without one, ASK shows how to configure it.
+- **Version** - Updated ASK plugin version to 0.2.8 in main and installer Lua files
+- **User-Agent** - Updated all ASK User-Agent strings to `ASK-Wireshark-Plugin/0.2.8`
+- **Installer Banners** - Updated installer version banners for macOS, Linux, and Windows to 0.2.8
+- **Documentation** - Updated README version badge and version callout to 0.2.8
+
 ## [0.2.7] - 2026-02-06
 
 ### Shodan Subscription Error Handling
